@@ -9,6 +9,10 @@ import tempfile
 import plotly.express as px
 import plotly.graph_objects as go
 from pathlib import Path
+import winsound
+import pyttsx3
+import threading
+
 
 # TensorFlow
 import tensorflow as tf
@@ -121,11 +125,28 @@ def load_ai_engine():
     
     return inception, activity_model
 
+# Initialize TTS Engine in a separate function
+def speak_alert(text):
+    def _speak():
+        engine = pyttsx3.init()
+        engine.say(text)
+        engine.runAndWait()
+    threading.Thread(target=_speak, daemon=True).start()
+
+def play_beep():
+    winsound.Beep(1000, 500) # Frequency 1000Hz, Duration 500ms
+
+
 # Initialize Session State for Analytics
 if "history_df" not in st.session_state:
     st.session_state.history_df = pd.DataFrame(columns=["Timestamp", "Activity", "Confidence", "Threat"])
 if "current_threat" not in st.session_state:
     st.session_state.current_threat = "NORMAL"
+if "last_alert_time" not in st.session_state:
+    st.session_state.last_alert_time = 0
+if "feature_buffer" not in st.session_state:
+    st.session_state.feature_buffer = []
+
 
 # Sidebar
 with st.sidebar:
@@ -154,14 +175,24 @@ with tab_monitor:
         # Load Engines
         inception, activity_model = load_ai_engine()
         
-        def run_inference(frame_buffer):
-            # Batch preprocess for efficiency
-            preprocessed = preprocess_input(np.array(frame_buffer).astype('float32'))
-            # Get features
-            features = inception.predict(preprocessed, verbose=0)
-            # Reshape for LSTM: (1, 20, 2048)
-            prediction = activity_model.predict(np.expand_dims(features, axis=0), verbose=0)
-            return prediction[0]
+        def run_inference(frame_buffer, feature_buffer):
+            # Only extract features for the NEWEST frame in the buffer
+            # This is a major speed optimization
+            new_frame = frame_buffer[-1]
+            preprocessed = preprocess_input(np.expand_dims(new_frame, axis=0).astype('float32'))
+            new_feature = inception.predict(preprocessed, verbose=0)[0]
+            
+            feature_buffer.append(new_feature)
+            if len(feature_buffer) > 20:
+                feature_buffer.pop(0)
+            
+            if len(feature_buffer) < 20:
+                return None, feature_buffer
+                
+            # LSTM prediction on the 20 features
+            prediction = activity_model.predict(np.expand_dims(np.array(feature_buffer), axis=0), verbose=0)
+            return prediction[0], feature_buffer
+
 
         if "Live" in source:
             active = st.toggle("Activate Intelligence Engine", False)
@@ -177,16 +208,18 @@ with tab_monitor:
                     if not ret: break
                     
                     frame_idx += 1
+                    # Optimized Analysis
                     display_frame = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
-                    
-                    # Store frame for buffer
                     model_frame = cv2.resize(display_frame, (224, 224))
                     frame_buffer.append(model_frame)
                     if len(frame_buffer) > 20: frame_buffer.pop(0)
+
+                    # Extract features for every frame but only run LSTM at stride
+                    # Actually, for maximum speed, we can skip feature extraction for non-stride frames
+                    # but LSTM needs a continuous sequence. So we extract features for every frame.
+                    pred, st.session_state.feature_buffer = run_inference(frame_buffer, st.session_state.feature_buffer)
                     
-                    # High-Speed Optimized Analysis
-                    if len(frame_buffer) == 20 and frame_idx % pred_stride == 0:
-                        pred = run_inference(frame_buffer)
+                    if pred is not None and frame_idx % pred_stride == 0:
                         cid = np.argmax(pred)
                         conf = float(pred[cid])
                         
@@ -196,6 +229,12 @@ with tab_monitor:
                             threat_lv = threat_map.get(cid, "NORMAL")
                             st.session_state.current_threat = threat_lv
                             
+                            # Audio Alerts with Cooldown (5 seconds)
+                            if threat_lv in ["HIGH", "CRITICAL"] and (time.time() - st.session_state.last_alert_time > 5):
+                                play_beep()
+                                speak_alert(f"Warning: {last_label} activity detected")
+                                st.session_state.last_alert_time = time.time()
+
                             # Log to History
                             new_row = {
                                 "Timestamp": datetime.now().strftime("%H:%M:%S"),
@@ -207,6 +246,7 @@ with tab_monitor:
                                 pd.DataFrame([new_row]), 
                                 st.session_state.history_df
                             ]).head(max_logs)
+
                     
                     # Overlay UI
                     overlay_color = (0, 255, 0) if st.session_state.current_threat == "NORMAL" else (255, 0, 0)
@@ -240,8 +280,9 @@ with tab_monitor:
                     frame_buffer.append(model_frame)
                     if len(frame_buffer) > 20: frame_buffer.pop(0)
                     
-                    if len(frame_buffer) == 20 and frame_idx % pred_stride == 0:
-                        pred = run_inference(frame_buffer)
+                    pred, st.session_state.feature_buffer = run_inference(frame_buffer, st.session_state.feature_buffer)
+
+                    if pred is not None and frame_idx % pred_stride == 0:
                         cid = np.argmax(pred)
                         conf = float(pred[cid])
                         if conf > conf_threshold:
@@ -250,8 +291,14 @@ with tab_monitor:
                             threat_lv = threat_map.get(cid, "NORMAL")
                             st.session_state.current_threat = threat_lv
                             
+                            if threat_lv in ["HIGH", "CRITICAL"] and (time.time() - st.session_state.last_alert_time > 5):
+                                play_beep()
+                                speak_alert(f"Surveillance Alert: {last_label}")
+                                st.session_state.last_alert_time = time.time()
+
                             new_row = {"Timestamp": datetime.now().strftime("%H:%M:%S"), "Activity": last_label, "Confidence": round(conf * 100, 1), "Threat": threat_lv}
                             st.session_state.history_df = pd.concat([pd.DataFrame([new_row]), st.session_state.history_df]).head(max_logs)
+
                     
                     overlay_color = (0, 255, 0) if st.session_state.current_threat == "NORMAL" else (255, 0, 0)
                     cv2.rectangle(display_frame, (0, 0), (600, 60), (0,0,0), -1)
