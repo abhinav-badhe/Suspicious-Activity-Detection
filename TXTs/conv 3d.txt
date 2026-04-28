@@ -1,0 +1,171 @@
+Step 1: Import Required Libraries
+import os
+import cv2
+import numpy as np
+import pandas as pd
+import tensorflow as tf
+from tensorflow.keras.models import Sequential
+from tensorflow.keras.layers import Conv3D, MaxPooling3D, Flatten, Dense, Dropout, BatchNormalization
+from tensorflow.keras.utils import to_categorical
+from sklearn.model_selection import train_test_split
+from sklearn.metrics import classification_report, confusion_matrix
+import matplotlib.pyplot as plt
+import seaborn as sns
+from tqdm import tqdm
+Step 2: Load and Visualize Data
+# Label mapping
+labels_dict = {
+    "Vandalism": 0, "Stealing": 1, "Shoplifting": 2, "Shooting": 3,
+    "Robbery": 4, "Roadaccidents": 5, "Normal": 6, "Walking": 7,
+    "Walking_While_Using_Phone": 8, "Walking_While_Reading_Book": 9,
+    "Standing_Still": 10, "Sitting": 11, "Fighting": 12, "Explosion": 13,
+    "Meet_and_Split": 14, "Burglary": 15, "Clapping": 16, "Assault": 17,
+    "Arson": 18, "Arrest": 19, "Abuse": 20
+}
+
+# Load train.txt
+data = []
+with open("train.txt", "r") as f:
+    for line in f:
+        path, label = line.strip().split()
+        data.append([path, label])
+
+train_df = pd.DataFrame(data, columns=["video", "tag"])
+
+# Class distribution
+class_counts = train_df['tag'].value_counts()
+
+plt.figure(figsize=(10,5))
+sns.barplot(x=class_counts.index, y=class_counts.values)
+plt.xticks(rotation=90)
+plt.title("Class Distribution")
+plt.show()
+
+num_classes = len(labels_dict)
+print("Number of classes:", num_classes)
+Step 3: Data Pre-Processing
+def extract_frames(video_path, num_frames=16):
+    cap = cv2.VideoCapture(video_path)
+    frames = []
+    
+    total_frames = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
+    interval = max(total_frames // num_frames, 1)
+    
+    for i in range(num_frames):
+        cap.set(cv2.CAP_PROP_POS_FRAMES, i * interval)
+        ret, frame = cap.read()
+        
+        if not ret:
+            break
+        
+        frame = cv2.resize(frame, (112,112))
+        frames.append(frame)
+    
+    cap.release()
+    
+    while len(frames) < num_frames:
+        frames.append(np.zeros((112,112,3), dtype=np.uint8))
+    
+    return np.array(frames)
+Step 4: Load Data and Create Numpy Arrays
+def load_data(df, num_classes):
+    X = []
+    y = []
+    
+    for i in tqdm(range(len(df))):
+        video_path = df.iloc[i]['video']
+        label_name = df.iloc[i]['tag']
+        
+        frames = extract_frames(video_path)
+        
+        if len(frames) == 16:
+            X.append(frames)
+            y.append(labels_dict[label_name])
+    
+    X = np.array(X)
+    y = to_categorical(y, num_classes)
+    
+    return X, y
+
+X, y = load_data(train_df, num_classes)
+Step 5: Train-Test Split
+X_train, X_val, y_train, y_val = train_test_split(
+    X, y, test_size=0.2, random_state=42
+)
+Step 6: Create the 3D CNN Model
+def create_advanced_3dcnn_model(input_shape, num_classes):
+    model = Sequential()
+    
+    model.add(Conv3D(64, (3,3,3), activation='relu', padding='same', input_shape=input_shape))
+    model.add(MaxPooling3D((2,2,2)))
+    model.add(BatchNormalization())
+    
+    model.add(Conv3D(128, (3,3,3), activation='relu', padding='same'))
+    model.add(MaxPooling3D((2,2,2)))
+    model.add(BatchNormalization())
+    
+    model.add(Conv3D(256, (3,3,3), activation='relu', padding='same'))
+    model.add(MaxPooling3D((2,2,2)))
+    model.add(BatchNormalization())
+    
+    model.add(Flatten())
+    model.add(Dense(512, activation='relu'))
+    model.add(Dropout(0.5))
+    
+    model.add(Dense(num_classes, activation='softmax'))
+    
+    model.compile(optimizer='adam',
+                  loss='categorical_crossentropy',
+                  metrics=['accuracy'])
+    
+    return model
+
+input_shape = (16, 112, 112, 3)
+model = create_advanced_3dcnn_model(input_shape, num_classes)
+Step 7: Train the Model
+history = model.fit(
+    X_train, y_train,
+    validation_data=(X_val, y_val),
+    epochs=10,
+    batch_size=8
+)
+Step 8: Evaluate the Model
+loss, accuracy = model.evaluate(X_val, y_val)
+print(f"Validation Accuracy: {accuracy:.2f}")
+Step 9: Get Predictions
+y_pred = model.predict(X_val)
+
+y_pred_classes = np.argmax(y_pred, axis=1)
+y_true_classes = np.argmax(y_val, axis=1)
+Step 10: Plot Confusion Matrix
+conf_matrix = confusion_matrix(y_true_classes, y_pred_classes)
+
+plt.figure(figsize=(10,8))
+sns.heatmap(conf_matrix, annot=True, fmt='d', cmap='Blues')
+plt.xlabel("Predicted")
+plt.ylabel("Actual")
+plt.show()
+Step 11: Classification Report
+class_names = list(labels_dict.keys())
+
+print(classification_report(
+    y_true_classes,
+    y_pred_classes,
+    target_names=class_names
+))
+Step 12: Plot Training History
+plt.figure(figsize=(12,4))
+
+plt.subplot(1,2,1)
+plt.plot(history.history['accuracy'])
+plt.plot(history.history['val_accuracy'])
+plt.title("Model Accuracy")
+plt.legend(['Train','Validation'])
+
+plt.subplot(1,2,2)
+plt.plot(history.history['loss'])
+plt.plot(history.history['val_loss'])
+plt.title("Model Loss")
+plt.legend(['Train','Validation'])
+
+plt.show()

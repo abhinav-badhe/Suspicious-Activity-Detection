@@ -1,0 +1,46 @@
+# export
+import torch
+import torch.nn as nn
+
+class TimeDistributed(nn.Module):
+    "Applies a module over time dimension for each frame"
+
+    def __init__(self, module, low_mem=False, tdim=1):
+        super(TimeDistributed, self).__init__()
+        self.module = module
+        self.low_mem = low_mem
+        self.tdim = tdim
+        
+    def forward(self, *args, **kwargs):
+        "input shape: (batch, seq_len, channels, height, width)"
+        
+        if self.low_mem or self.tdim != 1: 
+            return self.low_mem_forward(*args, **kwargs)
+        else:
+            inp_shape = args[0].shape
+            bs, seq_len = inp_shape[0], inp_shape[1]
+            
+            # reshape (bs, seq_len, C, H, W) → (bs*seq_len, C, H, W)
+            reshaped = [x.contiguous().view(bs * seq_len, *x.shape[2:]) for x in args]
+            
+            out = self.module(*reshaped, **kwargs)
+            
+            # reshape back → (bs, seq_len, ...)
+            out_shape = out.shape
+            return out.view(bs, seq_len, *out_shape[1:])
+    
+    def low_mem_forward(self, *args, **kwargs):                                           
+        "Memory-efficient version"
+        
+        tlen = args[0].shape[self.tdim]
+        args_split = [torch.unbind(x, dim=self.tdim) for x in args]
+        
+        out = []
+        for i in range(tlen):
+            step_out = self.module(*[x[i] for x in args_split], **kwargs)
+            out.append(step_out)
+        
+        return torch.stack(out, dim=self.tdim)
+
+    def __repr__(self):
+        return f'TimeDistributed({self.module})'

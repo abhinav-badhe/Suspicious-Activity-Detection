@@ -1,0 +1,167 @@
+Importing Libraries
+import matplotlib.image as mpimg
+import os
+
+from tensorflow.keras.callbacks import EarlyStopping
+from tensorflow.keras.preprocessing import image_dataset_from_directory
+from tensorflow.keras.preprocessing.image import ImageDataGenerator, load_img
+from keras.utils.np_utils import to_categorical
+from tensorflow.keras.utils import image_dataset_from_directory
+from tensorflow.keras.optimizers import Adam
+from tensorflow.keras.layers import Conv2D, MaxPooling2D
+from tensorflow.keras.layers import Activation, Dropout, Flatten, Dense
+from tensorflow.keras.models import Sequential
+from keras import layers
+from tensorflow import keras
+from tensorflow.keras.layers.experimental.preprocessing import Rescaling
+from sklearn.model_selection import train_test_split
+
+import matplotlib.pyplot as plt
+import tensorflow as tf
+import pandas as pd
+import numpy as np
+from glob import glob
+import cv2
+
+import warnings
+warnings.filterwarnings('ignore')
+Loading and Extracting the Dataset
+
+The dataset contains 21 classes of activities and label information stored in .txt files.
+
+# Dataset path
+dataset = "/content/"
+
+# Label mapping
+labels_dict = {
+    "Vandalism": 0, "Stealing": 1, "Shoplifting": 2, "Shooting": 3,
+    "Robbery": 4, "Roadaccidents": 5, "Normal": 6, "Walking": 7,
+    "Walking_While_Using_Phone": 8, "Walking_While_Reading_Book": 9,
+    "Standing_Still": 10, "Sitting": 11, "Fighting": 12, "Explosion": 13,
+    "Meet_and_Split": 14, "Burglary": 15, "Clapping": 16, "Assault": 17,
+    "Arson": 18, "Arrest": 19, "Abuse": 20
+}
+
+# Read train.txt
+data = []
+with open("train.txt", "r") as f:
+    for line in f:
+        path, label = line.strip().split()
+        data.append([path, labels_dict[label]])
+
+df = pd.DataFrame(data, columns=["video", "label"])
+Data Visualization
+
+Data visualization means the visualization of data to understand the key features of the dataset.
+
+# Visualize frame from video
+video_path = df.iloc[0]['video']
+
+cap = cv2.VideoCapture(video_path)
+ret, frame = cap.read()
+
+if ret:
+    frame = cv2.resize(frame, (224,224))
+    plt.imshow(cv2.cvtColor(frame, cv2.COLOR_BGR2RGB))
+
+cap.release()
+Label File
+
+This dataset contains 21 classes, where each label represents a specific human activity.
+
+df.head()
+df.tail()
+Data Preparation for Training
+
+In this section, we will convert videos into frames and split dataset into training and validation sets.
+
+X = []
+y = []
+
+for i in range(len(df)):
+    video_path = df.iloc[i]['video']
+    label = df.iloc[i]['label']
+    
+    cap = cv2.VideoCapture(video_path)
+    frames = []
+    
+    total_frames = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
+    
+    for j in range(20):
+        frame_id = int(j * total_frames / 20)
+        cap.set(cv2.CAP_PROP_POS_FRAMES, frame_id)
+        ret, frame = cap.read()
+        
+        if ret:
+            frame = cv2.resize(frame, (224,224))
+            frames.append(frame)
+    
+    cap.release()
+    
+    if len(frames) == 20:
+        X.append(frames)
+        y.append(label)
+
+X = np.array(X)
+y = np.array(y)
+Train-Test Split
+X_train, X_val, y_train, y_val = train_test_split(
+    X, y, test_size=0.2, random_state=123
+)
+Data Augmentation
+data_augmentation = tf.keras.Sequential([
+    tf.keras.layers.RandomFlip("horizontal", input_shape=(224, 224, 3)),
+    tf.keras.layers.RandomRotation(0.1),
+    tf.keras.layers.RandomZoom(0.2),
+    tf.keras.layers.RandomFlip("horizontal_and_vertical")
+])
+Model Architecture
+model = Sequential()
+model.add(data_augmentation)
+model.add(Rescaling(1./255))
+
+model.add(Conv2D(128, (3, 3), activation='relu', input_shape=(224,224,3)))
+model.add(MaxPooling2D((2, 2)))
+
+model.add(Conv2D(64, (3, 3), activation='relu'))
+model.add(MaxPooling2D((2, 2)))
+
+model.add(Conv2D(128, (3, 3), activation='relu'))
+model.add(MaxPooling2D((2, 2)))
+
+model.add(Conv2D(256, (3, 3), activation='relu'))
+model.add(MaxPooling2D((2, 2)))
+
+model.add(Flatten())
+
+model.add(Dense(64, activation='relu'))
+model.add(Dropout(0.2))
+
+model.add(Dense(128, activation='relu'))
+
+model.add(Dense(21, activation='softmax'))  # Changed to 21 classes
+Model Summary
+model.summary()
+Compile Model
+model.compile(loss=tf.keras.losses.SparseCategoricalCrossentropy(),
+              optimizer='adam',
+              metrics=['accuracy'])
+Model Training
+mycallbacks = [EarlyStopping(monitor='val_loss', patience=5)]
+
+history = model.fit(
+    X_train, y_train,
+    validation_data=(X_val, y_val),
+    epochs=50,
+    callbacks=mycallbacks
+)
+Model Evaluation
+# Loss
+plt.plot(history.history['loss'])
+plt.plot(history.history['val_loss'])
+plt.legend(['loss', 'val_loss'], loc='upper right')
+
+# Accuracy
+plt.plot(history.history['accuracy'])
+plt.plot(history.history['val_accuracy'])
+plt.legend(['accuracy', 'val_accuracy'], loc='upper right')

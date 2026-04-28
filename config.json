@@ -1,0 +1,108 @@
+{
+  "system": {
+    "name": "Real-time Suspicious Activity Detection with Generative AI",
+    "version": "1.0",
+    "date": "2026-04-28"
+  },
+  "model": {
+    "name": "InceptionV3 + TimeDistributed CNN + LSTM",
+    "path": "C:\\My Drive\\DL1\\HumanActivity&SuspiciousBehaviorVideoDataset\\dataset-video-split\\trained_models\\model2_inception_timedist_lstm_final.h5",
+    "accuracy": 0.9,
+    "input_shape": [
+      20,
+      2048
+    ],
+    "num_classes": 21
+  },
+  "classes": {
+    "0": "Vandalism",
+    "1": "Stealing",
+    "2": "Shoplifting",
+    "3": "Shooting",
+    "4": "Robbery",
+    "5": "Roadaccidents",
+    "6": "Normal",
+    "7": "Walking",
+    "8": "Walking_While_Using_Phone",
+    "9": "Walking_While_Reading_Book",
+    "10": "Standing_Still",
+    "11": "Sitting",
+    "12": "Fighting",
+    "13": "Explosion",
+    "14": "Meet_and_Split",
+    "15": "Burglary",
+    "16": "Clapping",
+    "17": "Assault",
+    "18": "Arson",
+    "19": "Arrest",
+    "20": "Abuse"
+  },
+  "threat_levels": {
+    "CRITICAL": [
+      "Shooting",
+      "Robbery",
+      "Fighting",
+      "Explosion",
+      "Burglary",
+      "Assault",
+      "Arson"
+    ],
+    "HIGH": [
+      "Stealing",
+      "Roadaccidents",
+      "Arrest",
+      "Abuse"
+    ],
+    "MEDIUM": [
+      "Vandalism",
+      "Shoplifting"
+    ],
+    "LOW": [
+      "Walking_While_Using_Phone",
+      "Walking_While_Reading_Book",
+      "Meet_and_Split"
+    ],
+    "NORMAL": [
+      "Normal",
+      "Walking",
+      "Standing_Still",
+      "Sitting",
+      "Clapping"
+    ]
+  },
+  "camera": {
+    "resolution": [
+      640,
+      480
+    ],
+    "fps": 30,
+    "frame_buffer_size": 20,
+    "processing_interval": 3
+  },
+  "ai_alert_system": {
+    "provider": "Claude (Anthropic)",
+    "model": "claude-3-5-sonnet-20241022",
+    "max_tokens": 100,
+    "temperature": 0.7
+  },
+  "audio_alerts": {
+    "engine": "pyttsx3",
+    "rate": 150,
+    "volume": 1.0,
+    "enabled": true
+  },
+  "performance": {
+    "target_fps": 20,
+    "latency_ms": 200,
+    "memory_gb": 2,
+    "cpu_percent": 50
+  },
+  "paths": {
+    "root": "C:\\My Drive\\DL1",
+    "dataset": "C:\\My Drive\\DL1\\HumanActivity&SuspiciousBehaviorVideoDataset\\dataset-video-split",
+    "models": "C:\\My Drive\\DL1\\HumanActivity&SuspiciousBehaviorVideoDataset\\dataset-video-split\\trained_models",
+    "alerts_log": "C:\\My Drive\\DL1\\alerts_log",
+    "streamlit_app": "C:\\My Drive\\DL1\\streamlit_app.py",
+    "camera_script": "C:\\My Drive\\DL1\\realtime_camera.py"
+  }
+}

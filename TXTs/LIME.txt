@@ -1,0 +1,87 @@
+Step 1: Import Required Libraries
+
+We import necessary libraries such as NumPy, Pandas, Matplotlib for data handling and visualization. Scikit-learn is used for dataset and model, and LIME is used for explainability.
+
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+
+from sklearn.datasets import load_boston
+from sklearn.model_selection import train_test_split
+from sklearn.ensemble import ExtraTreesRegressor
+
+from lime import lime_tabular
+Step 2: Load and Understand Dataset
+
+We load the Boston Housing dataset and understand its structure. It contains 506 samples and 13 features.
+
+data = load_boston()
+
+print(data['DESCR'][200:1420])
+Step 3: Data Preparation
+
+We separate features (X) and target (y), then split data into training and testing sets.
+
+X = data['data']
+y = data['target']
+
+features = data['feature_names']
+
+X_train, X_test, y_train, y_test = train_test_split(
+    X, y, train_size=0.90, random_state=50)
+
+# Convert to DataFrame for visualization
+df = pd.concat([pd.DataFrame(X), pd.DataFrame(y)], axis=1)
+df.columns = np.concatenate((features, np.array(['label'])))
+
+print("Shape of data =", df.shape)
+df.head()
+Step 4: Train the Machine Learning Model
+
+We use an Extra Trees Regressor model to make predictions.
+
+reg = ExtraTreesRegressor(random_state=50)
+reg.fit(X_train, y_train)
+
+print('R2 score for the model on test set =', reg.score(X_test, y_test))
+Step 5: Create LIME Explainer
+
+We create a LIME explainer using training data. It will help explain predictions.
+
+explainer_lime = lime_tabular.LimeTabularExplainer(
+    X_train,
+    feature_names=features,
+    verbose=True,
+    mode='regression'
+)
+Step 6: Explain a Prediction (Example 1)
+
+We explain the prediction of a specific test sample (i = 10) using top 5 features.
+
+i = 10
+k = 5
+
+exp_lime = explainer_lime.explain_instance(
+    X_test[i],
+    reg.predict,
+    num_features=k
+)
+
+exp_lime.show_in_notebook()
+Output Interpretation:
+Right → Actual model prediction
+Prediction_local → LIME model prediction
+Intercept → Base value
+Orange bars → Positive impact
+Blue bars → Negative impact
+Step 7: Explain Another Prediction (Example 2)
+i = 47
+k = 5
+
+exp_lime = explainer_lime.explain_instance(
+    X_test[i],
+    reg.predict,
+    num_features=k
+)
+
+exp_lime.show_in_notebook()

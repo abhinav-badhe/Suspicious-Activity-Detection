@@ -1,0 +1,98 @@
+Phase-by-phase breakdown with code sources
+Phase 1 — Dataset preparation (Practical 1, Unit 1)
+Your dataset already has the right structure (train/test/valid folders + label txt files). Steps:
+
+Write a Python script to scan folders, read label names, and generate a label.csv mapping video filenames to class IDs (0–20)
+Plot class distribution using Matplotlib to check for imbalance
+GFG sources: "os.walk python", "csv reader writer python", "matplotlib bar chart"
+
+Phase 2 — Preprocessing & feature extraction (Practical 2, Unit 2)
+
+Use OpenCV to extract 20 evenly-spaced frames per video, resize to 224×224
+Use InceptionV3 (pre-trained ImageNet) to extract 2048-dim features from each frame — this is your transfer learning component
+Save features as .npy arrays so you don't re-extract every run
+GFG sources: "OpenCV video frame extraction", "InceptionV3 feature extraction keras", "numpy save load array"
+
+Phase 3 — Model training (4 models) (Practicals 1, 2, 3, 5; Units 1, 2, 4)
+Train all four architectures and log results for comparison:
+ModelYour syllabus tie-inEpochsTarget accHybrid LSTMUnit 4 (LSTM) + Unit 2 (CNN)100~84%Time-Distributed CNNUnit 2 (CNN), Practical 2100~90%Keras GRUUnit 4 (GRU), Practical 5200~83%Conv3DPractical 3 (object detection)20~88%
+
+GFG sources: "LSTM time series classification keras", "Conv3D video classification", "GRU sequence model keras", "TimeDistributed layer keras"
+
+Phase 4 — Evaluation & XAI (Practical 3 eval, Unit 6)
+
+Compute accuracy, precision, recall, F1, and confusion matrix for all 4 models
+Apply SHAP or LIME to explain why the model predicted a certain class — this satisfies your Unit 6 (Explainable AI) requirement and makes the project genuinely research-grade
+GFG sources: "sklearn classification report", "seaborn confusion matrix heatmap", "SHAP explainability python"
+
+Phase 5 — Generative AI alert system (Practical 4 & 6, Unit 5)
+When the model detects a suspicious activity (anything except class 6 — Normal):
+
+Call an LLM API (Claude or Gemini) with a prompt like "Generate a brief security alert message for activity: Assault detected at 14:32 with 94% confidence" — this satisfies Practical 4 (NLP) and Unit 5 (Seq2Seq)
+Convert the generated message to audio using gTTS or pyttsx3
+GFG sources: "gTTS python text to speech", "requests API call python"
+
+Phase 6 — Real-time camera UI (Mini Project)
+Build a Streamlit web app with:
+
+A "Start Camera" button that opens your webcam via OpenCV
+Frames passed through the best model (Time-Distributed CNN) every N frames
+Activity label + confidence overlaid on the video
+A sidebar showing the alert log (timestamp, class, message from Phase 5)
+GFG sources: "streamlit webcam opencv", "streamlit real time video"
+
+Phase 7 — Research writeup
+Structure it exactly like the paper you shared: Abstract → Introduction → Literature Review → Methodology → Dataset → Results → Conclusion. Your comparative Table 3 equivalent should show your 4 model results vs the paper's baselines. The SHAP analysis becomes a dedicated subsection for the XAI angle.
+
+Recommended coding order
+
+Dataset scan + CSV generation (1 day)
+Frame extraction + InceptionV3 features + save to .npy (2 days)
+Train all 4 models, save .h5 files (3–4 days, run overnight)
+Evaluation metrics + confusion matrices (1 day)
+SHAP/LIME analysis (1 day)
+GenAI alert + TTS (1 day)
+Streamlit UI integration (2 days)
+Report writing (ongoing)
+
+The key research differentiator from the paper is your expanded 21-class dataset (the paper had only 6 classes) and the addition of XAI (SHAP) and the generative AI alert system — those two additions make this meaningfully novel.
+
+
+
+
+
+
+The 4 pretrained models you'll train
+Here's the complete strategy for each, with the exact fine-tuning approach:
+Model 1 — MobileNetV2 + LSTM (your baseline, fastest to train)
+
+Freeze all MobileNetV2 layers first, train LSTM head for 10 epochs
+Then unfreeze top 5 layers of MobileNetV2, train with a lower learning rate (1e-5)
+GFG search: "MobileNetV2 transfer learning keras"
+
+Model 2 — InceptionV3 + Time-Distributed CNN + LSTM (this is the paper's approach, your best model)
+
+This is exactly what the paper does — use InceptionV3 as the frame-level feature extractor
+Wrap it in TimeDistributed() so it processes each of the 20 frames independently
+Feed the sequence of 2048-dim vectors into an LSTM layer
+Unfreeze top 20 layers for fine-tuning
+GFG search: "TimeDistributed layer keras video classification"
+
+Model 3 — ResNet50 + GRU (your sequence model for Unit 4)
+
+Freeze bottom 40 layers of ResNet50, train GRU on extracted features
+This satisfies your GRU requirement from Unit 4 and Practical 5
+GFG search: "ResNet50 feature extraction keras", "GRU sequence classification"
+
+Model 4 — EfficientNetB0 + Conv3D (your spatial-temporal model)
+
+EfficientNetB0 extracts per-frame features, Conv3D learns motion patterns across frames
+Warmup: freeze EfficientNet, train Conv3D head for 5 epochs
+Then unfreeze all and fine-tune end-to-end
+GFG search: "EfficientNet keras transfer learning", "Conv3D video keras"
+
+
+The fine-tuning strategy (applies to all 4 models)
+The standard two-stage approach you should follow for every model:
+Stage 1 — Feature extraction (freeze the backbone): Train only your custom head (LSTM/GRU/Dense layers) while the pretrained weights stay frozen. Run for 10–15 epochs. This teaches your new head to work with the pretrained features without destroying them.
+Stage 2 — Fine-tuning (unfreeze top layers): Unfreeze the last N layers of the backbone and train everything together at a very small learning rate (1e-5). This adapts the pretrained features to your specific 21-class surveillance dataset.

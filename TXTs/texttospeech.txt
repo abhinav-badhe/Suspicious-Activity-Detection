@@ -1,0 +1,72 @@
+Step 1: Installing pyttsx3
+
+To use pyttsx3, we first need to install it using pip.
+
+pip install pyttsx3
+
+If you encounter errors like:
+
+No module named win32com.client
+No module named win32
+
+Then install:
+
+pip install pypiwin32
+Step 2: Importing and Initializing Speech Engine
+
+After installation, we import the library and initialize the speech engine.
+
+import pyttsx3
+
+engine = pyttsx3.init()
+Explanation:
+init() creates a speech engine instance.
+pyttsx3 automatically selects the engine:
+sapi5 → Windows
+nsss → Mac
+espeak → Linux
+Step 3: Customizing Speech Properties
+
+We can modify voice properties such as speed, volume, and voice type.
+
+rate = engine.getProperty('rate')
+engine.setProperty('rate', rate - 50)
+
+engine.setProperty('volume', 1)
+
+voices = engine.getProperty('voices')
+engine.setProperty('voice', voices[0].id)
+Explanation:
+rate → Controls speech speed (words per minute)
+volume → Range from 0.0 to 1.0
+voices → List of available voices
+voices[0] → Male voice (usually)
+voices[1] → Female voice (optional)
+Step 4: Converting Text to Speech
+
+We use say() to input text and runAndWait() to execute speech.
+
+engine.say("Hello sir, how may I help you, sir.")
+engine.runAndWait()
+Output:
+
+A voice will speak:
+"Hello sir, how may I help you, sir."
+
+Step 5: Complete Example Code
+import pyttsx3
+
+engine = pyttsx3.init()
+
+# Set properties
+rate = engine.getProperty('rate')
+engine.setProperty('rate', rate - 50)
+
+engine.setProperty('volume', 1)
+
+voices = engine.getProperty('voices')
+engine.setProperty('voice', voices[0].id)
+
+# Text to speech
+engine.say("Hello sir, how may I help you, sir.")
+engine.runAndWait()

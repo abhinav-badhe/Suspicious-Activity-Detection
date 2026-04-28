@@ -1,0 +1,83 @@
+Step 1: Import Required Library
+
+We import the OpenCV library which is used for image and video processing.
+
+import cv2
+Step 2: Initialize Camera
+
+We create a camera object using VideoCapture() to access the webcam.
+
+cam = cv2.VideoCapture(0)
+Explanation:
+0 → Default camera
+1 → Secondary camera (if available)
+Step 3: Get Frame Dimensions
+
+We fetch the width and height of the camera frame.
+
+frame_width = int(cam.get(cv2.CAP_PROP_FRAME_WIDTH))
+frame_height = int(cam.get(cv2.CAP_PROP_FRAME_HEIGHT))
+Explanation:
+CAP_PROP_FRAME_WIDTH → Width of frame
+CAP_PROP_FRAME_HEIGHT → Height of frame
+Step 4: Create Video Writer Object
+
+We define codec and create a VideoWriter object to save video.
+
+fourcc = cv2.VideoWriter_fourcc(*'mp4v')
+out = cv2.VideoWriter('output.mp4', fourcc, 20.0, (frame_width, frame_height))
+Explanation:
+'mp4v' → Video codec
+20.0 → Frame rate (FPS)
+(width, height) → Video size
+Step 5: Capture and Save Video Frames
+
+We continuously capture frames using a loop.
+
+while True:
+    ret, frame = cam.read()
+
+    out.write(frame)
+
+    cv2.imshow('Camera', frame)
+
+    if cv2.waitKey(1) == ord('q'):
+        break
+Explanation:
+cam.read() → Captures frame
+ret → True/False (success)
+frame → Image data (NumPy array)
+out.write(frame) → Saves frame
+imshow() → Displays video
+Press 'q' → Exit loop
+Step 6: Release Resources
+
+After finishing, we release camera and close windows.
+
+cam.release()
+out.release()
+cv2.destroyAllWindows()
+Step 7: Complete Code
+import cv2
+
+cam = cv2.VideoCapture(0)
+
+frame_width = int(cam.get(cv2.CAP_PROP_FRAME_WIDTH))
+frame_height = int(cam.get(cv2.CAP_PROP_FRAME_HEIGHT))
+
+fourcc = cv2.VideoWriter_fourcc(*'mp4v')
+out = cv2.VideoWriter('output.mp4', fourcc, 20.0, (frame_width, frame_height))
+
+while True:
+    ret, frame = cam.read()
+
+    out.write(frame)
+
+    cv2.imshow('Camera', frame)
+
+    if cv2.waitKey(1) == ord('q'):
+        break
+
+cam.release()
+out.release()
+cv2.destroyAllWindows()
